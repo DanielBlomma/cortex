@@ -176,7 +176,8 @@ export function atomicWriteText(filePath: string, text: string, rootDir?: string
   const tempPath = temporaryPath(filePath);
   try {
     fs.writeFileSync(tempPath, text, { encoding: "utf8", mode: 0o600 });
-    const fd = fs.openSync(tempPath, "r");
+    // Read-write handle: on Windows fsync requires a writable fd (EPERM otherwise).
+    const fd = fs.openSync(tempPath, "r+");
     try {
       fs.fsyncSync(fd);
     } finally {

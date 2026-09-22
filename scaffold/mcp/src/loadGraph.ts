@@ -1098,7 +1098,7 @@ async function main(): Promise<void> {
     assertSecureManagedFile(REPO_ROOT, stagingDbPath);
     assertSecureManagedFile(REPO_ROOT, stagingManifestPath);
     assertSecureManagedFile(REPO_ROOT, publishedDbPath, { allowMissing: true });
-    const fd = fs.openSync(stagingDbPath, "r");
+    const fd = fs.openSync(stagingDbPath, "r+");
     try {
       fs.fsyncSync(fd);
     } finally {

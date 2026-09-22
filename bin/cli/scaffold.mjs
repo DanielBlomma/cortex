@@ -9,6 +9,7 @@ import {
   SCAFFOLD_ROOT,
 } from "./paths.mjs";
 import {
+  resolveBashExecutable,
   runCommand,
   runCommandResult,
   toErrorMessage,
@@ -619,7 +620,8 @@ export async function maybeInstallGitHooks(targetDir) {
   }
 
   try {
-    await runCommand("bash", [installScript], targetDir);
+    const bash = resolveBashExecutable();
+    await runCommand(bash.command, [bash.scriptPath(installScript)], targetDir);
     return true;
   } catch (error) {
     console.log(

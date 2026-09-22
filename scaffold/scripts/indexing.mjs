@@ -123,7 +123,11 @@ function atomicWriteJson(filePath, value) {
   const tempPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
   try {
     fs.writeFileSync(tempPath, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
-    const fd = fs.openSync(tempPath, "r");
+    // Open read-write: on Windows, fsync maps to FlushFileBuffers, which
+    // requires a writable handle. A read-only fd fails with EPERM, so every
+    // atomic write would fail (mangled into "unexpected contents" by the
+    // private-lock validator) and leave an orphaned empty staging directory.
+    const fd = fs.openSync(tempPath, "r+");
     try {
       fs.fsyncSync(fd);
     } finally {
@@ -534,7 +538,8 @@ function buildRuntime() {
   if (!fs.existsSync(path.join(MCP_DIR, "package.json"))) {
     throw new Error(`Missing ${path.join(MCP_DIR, "package.json")}. Run cortex bootstrap first.`);
   }
-  const result = spawnSync("npm", ["--prefix", MCP_DIR, "run", "build", "--silent"], {
+  const npmSpawn = npmCliSpawn("npm", ["--prefix", MCP_DIR, "run", "build", "--silent"]);
+  const result = spawnSync(npmSpawn.command, npmSpawn.args, {
     cwd: REPO_ROOT,
     stdio: "inherit",
     env: { ...process.env, CORTEX_PROJECT_ROOT: REPO_ROOT }
@@ -770,6 +775,18 @@ async function resume() {
   console.log(`[indexing] resumed from checkpoint pid=${pid}`);
 }
 
+function npmCliSpawn(command, commandArgs) {
+  // Windows spawn cannot execute .cmd shims directly (Node >= 20 returns
+  // EINVAL without shell, and shell:true breaks argument quoting). Route npm
+  // through its real entry script via the current node executable instead.
+  const cliByCommand = { npm: "npm-cli.js", npx: "npx-cli.js" };
+  const cli = cliByCommand[command];
+  if (process.platform !== "win32" || !cli) return { command, args: commandArgs };
+  const npmCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", cli);
+  if (fs.existsSync(npmCli)) return { command: process.execPath, args: [npmCli, ...commandArgs] };
+  return { command: `${command}.cmd`, args: commandArgs, shell: true };
+}
+
 function runLocked(rest) {
   const separator = rest.indexOf("--");
   if (separator <= 0 || separator === rest.length - 1) {
@@ -778,6 +795,9 @@ function runLocked(rest) {
   const action = rest[0];
   const command = rest[separator + 1];
   const commandArgs = rest.slice(separator + 2);
+  const resolved = npmCliSpawn(command, commandArgs);
+  const executable = resolved.command;
+  const executableArgs = resolved.args;
   const inheritedRunId = process.env.CORTEX_INDEXING_RUN_ID || "";
   const inheritedLockToken = process.env.CORTEX_INDEXING_LOCK_TOKEN || "";
   const existing = readLockOwner();
@@ -801,7 +821,7 @@ function runLocked(rest) {
     });
   try {
     assertLockOwned(lockClaim);
-    const result = spawnSync(command, commandArgs, {
+    const result = spawnSync(executable, executableArgs, {
       cwd: REPO_ROOT,
       stdio: "inherit",
       env: {
