@@ -70,12 +70,23 @@ if (!force && ENTRIES.every((entry) => fs.existsSync(entry)) && fs.existsSync(MA
   }
 }
 
+// On Windows, node_modules/.bin/tsc is a POSIX sh shim that spawnSync cannot
+// execute; launch the TypeScript entry script through node instead.
+function tscSpawn() {
+  const tscJs = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
+  if (process.platform === "win32" && fs.existsSync(tscJs)) {
+    return { command: process.execPath, args: [tscJs] };
+  }
+  return { command: tscLocal, args: [] };
+}
+
 const tscLocal = path.join(ROOT, "node_modules", ".bin", "tsc");
 if (!fs.existsSync(tscLocal)) {
   console.error("[build] TypeScript not installed; run npm install in this directory first");
   process.exit(1);
 }
-const result = spawnSync(tscLocal, ["-p", "tsconfig.json"], { cwd: ROOT, stdio: "inherit" });
+const tsc = tscSpawn();
+const result = spawnSync(tsc.command, [...tsc.args, "-p", "tsconfig.json"], { cwd: ROOT, stdio: "inherit" });
 if (result.error) {
   console.error(`[build] failed to launch tsc: ${result.error.message}`);
   process.exit(1);

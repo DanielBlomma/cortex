@@ -444,7 +444,7 @@ function acquireCoordinator(paths: CoordinatorPaths, reclaimExited: boolean): st
       `${canonicalJson({ schema_version: 1, pid: process.pid, token })}\n`,
       { encoding: "utf8", flag: "wx", mode: FILE_MODE },
     );
-    const descriptor = fs.openSync(paths.lockOwner, "r");
+    const descriptor = fs.openSync(paths.lockOwner, "r+");
     try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
     fsyncDirectory(paths.lockDir);
     fsyncDirectory(paths.taskDir);

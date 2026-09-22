@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { restartDaemonAfterRuntimeUpgrade } from "./daemon.mjs";
 import { CONTEXT_SCRIPTS_REL } from "./paths.mjs";
-import { runCommand } from "./process.mjs";
+import { resolveBashExecutable, runCommand } from "./process.mjs";
 import {
   ensureScaffoldExists,
   hardenEnterpriseConfigPermissions,
@@ -56,7 +56,8 @@ export async function runContextCommand(cwd, contextArgs) {
     throw new Error(`Missing ${contextScript}. Run 'cortex init' first.`);
   }
   try {
-    await runCommand("bash", [contextScript, ...contextArgs], cwd);
+    const bash = resolveBashExecutable();
+    await runCommand(bash.command, [bash.scriptPath(contextScript), ...contextArgs], cwd);
   } finally {
     if (INDEX_MUTATING_COMMANDS.has(contextArgs[0])) {
       invalidateSessionStatusCache(cwd);

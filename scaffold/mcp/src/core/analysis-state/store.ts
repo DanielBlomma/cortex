@@ -484,7 +484,7 @@ function acquireLock(paths: ReturnType<typeof storePaths>, reclaimStale = false)
     const ownerPath = path.join(paths.lockDir, "owner.json");
     const owner = `${canonicalJson({ schema_version: 1, pid: process.pid, token })}\n`;
     fs.writeFileSync(ownerPath, owner, { encoding: "utf8", flag: "wx", mode: STORE_MODE });
-    const fd = fs.openSync(ownerPath, "r");
+    const fd = fs.openSync(ownerPath, "r+");
     try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     fsyncDirectory(paths.lockDir);
     fsyncDirectory(paths.taskDir);
