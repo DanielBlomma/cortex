@@ -15,6 +15,8 @@ reading the whole repository.
 
 Your code stays on your machine. MCP is not required.
 
+[☕ Buy me a coffee](https://buymeacoffee.com/danielblomma)
+
 ## Start
 
 Requires Node.js 20.9+ and Git.
